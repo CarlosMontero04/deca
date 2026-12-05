@@ -378,8 +378,27 @@ export default function EmitirDeca() {
 
   const saveDriverToFleet = async () => {
     if (!driverName) { flashFleetMessage('Rellena el nombre primero'); return; }
-    const yaExiste = savedDrivers.some(d => driverDni && d.dni?.toLowerCase() === driverDni.toLowerCase());
-    if (yaExiste) { flashFleetMessage('Ya estaba guardado'); return; }
+    // Mismo conductor = mismo DNI. Sin DNI, mismo nombre (sin mayúsculas ni tildes) y mismo transportista.
+    const norm = (v?: string | null) => (v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const existente = savedDrivers.find(d => driverDni.trim()
+      ? norm(d.dni) === norm(driverDni)
+      : norm(d.name) === norm(driverName) && (d.carrier_id || '') === (selectedCarrierId || ''));
+    if (existente) {
+      // Ya está guardado: se completan o corrigen solo los campos que se han rellenado ahora.
+      // Un campo vacío del formulario nunca borra lo que ya había. El teléfono no se toca.
+      const cambios: Record<string, string> = {};
+      const cambiados: string[] = [];
+      if (driverName.trim() && driverName.trim() !== (existente.name ?? '')) { cambios.name = driverName.trim(); cambiados.push('nombre'); }
+      if (driverDni.trim() && driverDni.trim() !== (existente.dni ?? '')) { cambios.dni = driverDni.trim(); cambiados.push('DNI'); }
+      if (driverEmail.trim() && driverEmail.trim() !== (existente.email ?? '')) { cambios.email = driverEmail.trim(); cambiados.push('email'); }
+      if (selectedCarrierId && selectedCarrierId !== (existente.carrier_id ?? '')) { cambios.carrier_id = selectedCarrierId; cambiados.push('transportista'); }
+      if (cambiados.length === 0) { flashFleetMessage('Ya estaba guardado, sin cambios'); return; }
+      const { error } = await supabase.from('drivers').update(cambios).eq('id', existente.id);
+      if (error) { flashFleetMessage('✗ No se pudo actualizar el conductor'); return; }
+      await refreshFleet();
+      flashFleetMessage(`✓ Conductor actualizado (${cambiados.join(', ')})`);
+      return;
+    }
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
     const orgId = await getOrgId(supabase);

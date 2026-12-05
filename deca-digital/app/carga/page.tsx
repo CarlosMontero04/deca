@@ -107,6 +107,66 @@ export default function PanelOrdenesCarga() {
     }
   };
 
+  type Orden = (typeof ordenes)[number];
+
+  // --- Piezas compartidas por la tabla (pantallas anchas) y las tarjetas (pantallas estrechas) ---
+  // Igual que en el panel de DeCAs: ambas vistas muestran lo mismo y los botones están en un solo sitio.
+  const fechaOrden = (orden: Orden) =>
+    orden.fecha ? new Date(orden.fecha).toLocaleDateString('es-ES') : '—';
+
+  const renderActions = (orden: Orden) => (
+    <>
+      <button
+        onClick={() => handleQuickNotify(orden, 'telefono')}
+        disabled={!orden.carrier_phone || notifyingId === orden.id}
+        title="Reenviar por WhatsApp"
+        className="h-8 w-8 flex items-center justify-center shrink-0 bg-green-600 hover:bg-green-700 text-white rounded-lg shadow-sm transition-colors disabled:opacity-50"
+      >
+        <MessageCircle className="w-4 h-4" />
+        <span className="sr-only">Reenviar por WhatsApp</span>
+      </button>
+
+      <button
+        onClick={() => handleQuickNotify(orden, 'email')}
+        disabled={!orden.carrier_email || notifyingId === orden.id}
+        title="Reenviar por Email"
+        className="h-8 w-8 flex items-center justify-center shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-sm transition-colors disabled:opacity-50"
+      >
+        <Mail className="w-4 h-4" />
+        <span className="sr-only">Reenviar por Email</span>
+      </button>
+
+      <button
+        onClick={() => router.push(`/carga/modificar/${orden.id}`)}
+        title="Editar"
+        className="h-8 w-8 flex items-center justify-center shrink-0 bg-amber-500 hover:bg-amber-600 text-white rounded-lg shadow-sm transition-colors"
+      >
+        <FileEdit className="w-4 h-4" />
+        <span className="sr-only">Editar</span>
+      </button>
+
+      <button
+        onClick={() => handlePreview(orden)}
+        disabled={previewingId === orden.id}
+        title="Previsualizar"
+        className="h-8 w-8 flex items-center justify-center shrink-0 bg-slate-600 hover:bg-slate-700 text-white rounded-lg shadow-sm transition-colors disabled:opacity-50"
+      >
+        <Eye className="w-4 h-4" />
+        <span className="sr-only">{previewingId === orden.id ? 'Abriendo...' : 'Ver'}</span>
+      </button>
+
+      <button
+        onClick={() => handleDownload(orden)}
+        disabled={downloadingId === orden.id}
+        title="Descargar"
+        className="h-8 w-8 flex items-center justify-center shrink-0 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm transition-colors disabled:opacity-50"
+      >
+        <Download className="w-4 h-4" />
+        <span className="sr-only">{downloadingId === orden.id ? 'Cargando...' : 'Descargar'}</span>
+      </button>
+    </>
+  );
+
   if (loading) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-slate-50">
@@ -146,17 +206,17 @@ export default function PanelOrdenesCarga() {
           </button>
           <div className="h-8 w-px bg-slate-200"></div>
           <span className="text-sm text-slate-500 hidden sm:inline">{user.email}</span>
-          <button onClick={() => router.push('/cuenta')} className="text-slate-400 hover:text-blue-600" title="Mi Cuenta">
+          <button onClick={() => router.push('/cuenta')} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Mi Cuenta">
             <UserCircle className="w-5 h-5" />
           </button>
-          <button onClick={handleLogout} className="text-slate-400 hover:text-rose-600" title="Cerrar sesión">
+          <button onClick={handleLogout} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="Cerrar sesión">
             <LogOut className="w-5 h-5" />
           </button>
         </div>
       </header>
 
-      <div className="flex-1 p-6 sm:p-10 max-w-6xl w-full mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+      <main className="flex-1 p-4 sm:p-6 xl:px-8 max-w-[1800px] mx-auto w-full flex flex-col gap-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h2 className="text-2xl font-bold text-slate-800">Órdenes de Carga</h2>
             <p className="text-sm text-slate-500">Encargos a transportistas subcontratados</p>
@@ -189,10 +249,10 @@ export default function PanelOrdenesCarga() {
             placeholder="Buscar por Nº orden, transportista, origen o destino..."
             className="flex-1 min-w-[200px] px-3 py-2 border rounded-lg text-sm text-slate-900"
           />
-          <div className="flex items-center gap-2">
-            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="px-3 py-2 border rounded-lg text-sm text-slate-900" />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="min-w-0 flex-1 sm:flex-none px-3 py-2 border rounded-lg text-sm text-slate-900" />
             <span className="text-slate-400 text-sm">a</span>
-            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="px-3 py-2 border rounded-lg text-sm text-slate-900" />
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="min-w-0 flex-1 sm:flex-none px-3 py-2 border rounded-lg text-sm text-slate-900" />
           </div>
           {(searchQuery || dateFrom || dateTo) && (
             <button
@@ -215,77 +275,71 @@ export default function PanelOrdenesCarga() {
             </p>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-bold">
-                <tr>
-                  <th className="p-4">Nº Orden</th>
-                  <th className="p-4">Fecha</th>
-                  <th className="p-4">Transportista</th>
-                  <th className="p-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {ordenesFiltradas.map((orden) => (
-                  <tr key={orden.id} className="hover:bg-slate-50">
-                    <td className="p-4 font-mono font-bold text-blue-900">{orden.id}</td>
-                    <td className="p-4 whitespace-nowrap">{orden.fecha ? new Date(orden.fecha).toLocaleDateString('es-ES') : '—'}</td>
-                    <td className="p-4">{orden.carrier_name}</td>
-                    <td className="p-4 text-right">
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          onClick={() => handleQuickNotify(orden, 'telefono')}
-                          disabled={!orden.carrier_phone || notifyingId === orden.id}
-                          title="Reenviar por WhatsApp"
-                          className="h-8 w-8 flex items-center justify-center shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm transition-colors disabled:opacity-40"
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          <span className="sr-only">Reenviar por WhatsApp</span>
-                        </button>
-                        <button
-                          onClick={() => handleQuickNotify(orden, 'email')}
-                          disabled={!orden.carrier_email || notifyingId === orden.id}
-                          title="Reenviar por Email"
-                          className="h-8 w-8 flex items-center justify-center shrink-0 bg-blue-800 hover:bg-blue-900 text-white rounded-lg shadow-sm transition-colors disabled:opacity-40"
-                        >
-                          <Mail className="w-4 h-4" />
-                          <span className="sr-only">Reenviar por Email</span>
-                        </button>
-                        <button
-                          onClick={() => router.push(`/carga/modificar/${orden.id}`)}
-                          title="Editar"
-                          className="h-8 w-8 flex items-center justify-center shrink-0 bg-amber-500 hover:bg-amber-600 text-white rounded-lg shadow-sm transition-colors"
-                        >
-                          <FileEdit className="w-4 h-4" />
-                          <span className="sr-only">Editar</span>
-                        </button>
-                        <button
-                          onClick={() => handlePreview(orden)}
-                          disabled={previewingId === orden.id}
-                          title="Previsualizar"
-                          className="h-8 w-8 flex items-center justify-center shrink-0 bg-slate-600 hover:bg-slate-700 text-white rounded-lg shadow-sm transition-colors disabled:opacity-50"
-                        >
-                          <Eye className="w-4 h-4" />
-                          <span className="sr-only">{previewingId === orden.id ? 'Abriendo...' : 'Ver'}</span>
-                        </button>
-                        <button
-                          onClick={() => handleDownload(orden)}
-                          disabled={downloadingId === orden.id}
-                          title="Descargar"
-                          className="h-8 w-8 flex items-center justify-center shrink-0 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm transition-colors disabled:opacity-50"
-                        >
-                          <Download className="w-4 h-4" />
-                          <span className="sr-only">{downloadingId === orden.id ? 'Cargando...' : 'Descargar'}</span>
-                        </button>
-                      </div>
-                    </td>
+          <>
+            {/* PANTALLAS ANCHAS (xl, desde 1280 px): tabla de anchos fijos. El texto largo se
+                ajusta en varias líneas en lugar de ensanchar la tabla, así nunca hay scroll horizontal. */}
+            <div className="hidden xl:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <table className="w-full table-fixed text-left border-collapse">
+                <colgroup>
+                  <col className="w-[14rem]" />
+                  <col className="w-[8rem]" />
+                  <col />
+                  <col className="w-[15rem]" />
+                </colgroup>
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-bold">
+                  <tr>
+                    <th className="px-3 py-4">Nº Orden</th>
+                    <th className="px-3 py-4">Fecha</th>
+                    <th className="px-3 py-4">Transportista</th>
+                    <th className="px-3 py-4 text-right">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {ordenesFiltradas.map((orden) => (
+                    <tr key={orden.id} className="hover:bg-slate-50 align-top">
+                      <td className="px-3 py-4">
+                        <div className="font-mono font-bold text-blue-900 break-all">{orden.id}</div>
+                      </td>
+                      <td className="px-3 py-4 whitespace-nowrap">{fechaOrden(orden)}</td>
+                      <td className="px-3 py-4 break-words">
+                        <div className="line-clamp-3" title={orden.carrier_name || undefined}>{orden.carrier_name}</div>
+                      </td>
+                      <td className="px-3 py-4">
+                        <div className="flex justify-end gap-1.5">{renderActions(orden)}</div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* PANTALLAS ESTRECHAS (móvil, tablet y portátiles pequeños): una tarjeta por orden,
+                con los mismos datos y botones, que se adapta al ancho disponible. */}
+            <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+              {ordenesFiltradas.map((orden) => (
+                <div key={orden.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3 min-w-0">
+                  <div className="font-mono font-bold text-blue-900 break-all">{orden.id}</div>
+
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wide mb-0.5">Fecha</div>
+                      <div>{fechaOrden(orden)}</div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wide mb-0.5">Transportista</div>
+                      <div className="break-words">{orden.carrier_name}</div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap justify-end gap-1.5 pt-3 border-t border-slate-100">
+                    {renderActions(orden)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
-      </div>
+      </main>
 
       {isOrgAdmin && showBulkDownload && (
         <BulkDownloadModal
